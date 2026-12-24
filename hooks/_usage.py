@@ -7,6 +7,8 @@ seeing "unknown". The merge rules below prevent that:
 - A block (five-hour or weekly) counts only with a numeric value and a reset time in the future.
 - Same window (reset times less than 60 s apart): the higher value wins. Usage never goes down in a window.
 - Later window: the new block wins, even with a lower value (after a reset).
+- The weekly block is the exception: a weekly reset sets the value to 0 and keeps the end of the week. So the
+  five-hour window reported next to it decides which session is fresher (see pick_week).
 - `measured_at` is renewed only if this session contributed a valid five-hour block that did not lose.
   An idle session can therefore never make old data look fresh.
 - Writing happens under an exclusive lock (flock; msvcrt on Windows), atomically via a temporary file, and only when something changed.
@@ -92,6 +94,22 @@ def pick(old, new, now: float) -> tuple[dict | None, bool]:
     return (new, True) if new['resets_at'] > old['resets_at'] else (old, False)
 
 
+def pick_week(old: dict, limits: dict, now: float) -> dict | None:
+    """The weekly block of the fresher side, judged by the five-hour window reported with it.
+
+    A later valid five-hour window, or the only one, means a fresher answer: its weekly value wins, even if lower.
+    An earlier, expired or missing one means an idle session: its weekly value is ignored. In the same window, and
+    if neither side has one, the usual rule applies."""
+    week, stored_week = limits.get('seven_day'), old.get('seven_day')
+    five, stored = limits.get('five_hour'), old.get('five_hour')
+    if block_valid(week, now) and block_valid(stored_week, now):
+        end = five['resets_at'] if block_valid(five, now) else 0
+        stored_end = stored['resets_at'] if block_valid(stored, now) else 0
+        if abs(end - stored_end) >= SAME_WINDOW_S:
+            return week if end > stored_end else stored_week
+    return pick(stored_week, week, now)[0]
+
+
 def _measured_at(now: float) -> str:
     return datetime.fromtimestamp(now, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -100,7 +118,7 @@ def merge(old: dict, status_input: dict, now: float) -> dict:
     """Merges the stored file content with the status line input of one session."""
     limits = status_input.get('rate_limits') if isinstance(status_input.get('rate_limits'), dict) else {}
     five, five_is_new = pick(old.get('five_hour'), limits.get('five_hour'), now)
-    week, _ = pick(old.get('seven_day'), limits.get('seven_day'), now)
+    week = pick_week(old, limits, now)
     stored = old.get('measured_at')
     measured = _measured_at(now) if five_is_new else (stored if isinstance(stored, str) else None)
     return {'five_hour': five, 'seven_day': week, 'measured_at': measured}
