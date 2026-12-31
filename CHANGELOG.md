@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Fixed
+
+- After a weekly reset the usage line and the gates kept the old weekly value until the end of the week: a reset
+  sets the value to 0 but keeps the end of the week, and within one window the higher value won. The five-hour window
+  reported with the weekly value now decides which session is fresher. A session without a current five-hour window no
+  longer brings the old weekly value back. A weekly reset without a new five-hour window still arrives only with the
+  next one.
+- The report has the prices of Opus 5.6, Opus 5, Sonnet 5.6, Sonnet 5.5, Sonnet 4.6 and Fable 5.2, and Fable 5.1 and 5
+  apart. Requests of Opus 5.6 were shown as "no price"; days already in the archive keep the figures they were
+  written with.
+
 ## [1.9.0] — 2026-10-27 — each brake on its own
 
 ### Added

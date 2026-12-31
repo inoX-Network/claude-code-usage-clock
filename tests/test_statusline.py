@@ -544,7 +544,7 @@ def test_script_shows_the_merged_reset_times(tmp_path):
     r = run({'model': {'display_name': 'Opus'}, 'rate_limits': {'five_hour': b(79, five), 'seven_day': b(48, week)}},
             tmp_path, {'CCUC_USAGE_FILE': str(tmp_path / 'usage.json')})
     assert plain(r.stdout).strip() == f'Opus | 5h 79% ↻{hhmm(five)} | week 48%'
-    r = run({'model': {'display_name': 'Opus'}, 'rate_limits': {'five_hour': None, 'seven_day': b(60, week)}},
+    r = run({'model': {'display_name': 'Opus'}, 'rate_limits': {'five_hour': b(70, five), 'seven_day': b(60, week)}},
             tmp_path, {'CCUC_USAGE_FILE': str(tmp_path / 'usage.json')})
     assert plain(r.stdout).strip() == f'Opus | 5h 79% ↻{hhmm(five)} | week 60% ↻{day_hhmm(week)}'
 

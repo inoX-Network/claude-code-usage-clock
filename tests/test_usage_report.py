@@ -230,10 +230,17 @@ def test_cost_of_every_kind_of_token(world):
 
 @pytest.mark.parametrize('model, price', [
     ('claude-opus-4-5-20251101', 5 + 6.25 + 10 + 0.5 + 25),
-    ('claude-sonnet-5-5', 2 + 2.5 + 4 + 0.2 + 10),
+    ('claude-opus-5-6', 4 + 5 + 8 + 0.2 + 20),
+    ('claude-opus-5-5', 4 + 5 + 8 + 0.2 + 20),
+    ('claude-opus-5', 5 + 6.25 + 10 + 0.5 + 25),
+    ('claude-sonnet-5-6', 2 + 2.5 + 4 + 0.1 + 10),
+    ('claude-sonnet-5-5', 2 + 2.5 + 4 + 0.1 + 10),
+    ('claude-sonnet-4-6', 3 + 3.75 + 6 + 0.3 + 15),
     ('claude-sonnet-5', 2 + 2.5 + 4 + 0.2 + 10),
     ('claude-haiku-4-5-20251001', 1 + 1.25 + 2 + 0.1 + 5),
+    ('claude-fable-5-2', 8 + 10 + 16 + 0.2 + 40),
     ('claude-fable-5-1', 10 + 12.5 + 20 + 0.25 + 50),
+    ('claude-fable-5', 10 + 12.5 + 20 + 1 + 50),
 ])
 def test_prices_per_model(world, model, price):
     # one million tokens of each kind would be in the long-context tier of Haiku 5.5 only
@@ -390,7 +397,7 @@ def test_each_model_has_its_tokens_and_cache_hit_rate(world):
     assert models['Opus 5.5']['tokens'] == {'input': 10, 'cache_write_5m': 0, 'cache_write_1h': 0, 'cache_read': 90,
                                             'output': 1}
     assert models['Opus 5.5']['cache_hit_rate'] == pytest.approx(0.9)
-    assert models['Sonnet 5.x']['cache_hit_rate'] == 0.0
+    assert models['Sonnet 5.5']['cache_hit_rate'] == 0.0
     assert data['total']['cache_hit_rate'] == pytest.approx(90 / 200)
 
 
@@ -1150,9 +1157,9 @@ def test_a_model_is_shown_only_with_50_sections_of_its_own(world):
     five = world.report('--since', DAY, '--until', '2026-10-16')['calibration']['five']
     assert five['sections'] == 55 + 55 + 10 + 49 + 50
     # 49 sections of Haiku are too few, 50 of Fable are enough
-    assert set(five['per_model']) == {'Opus 5.5', 'Sonnet 5.x', 'Fable'}
+    assert set(five['per_model']) == {'Opus 5.5', 'Sonnet 5.5', 'Fable 5.1'}
     assert five['per_model']['Opus 5.5']['sections'] == 50 and five['per_model']['Opus 5.5']['usd_per_point'] is not None
-    assert five['per_model']['Sonnet 5.x']['sections'] == 65 and five['per_model']['Fable']['sections'] == 50
+    assert five['per_model']['Sonnet 5.5']['sections'] == 65 and five['per_model']['Fable 5.1']['sections'] == 50
 
 
 def test_the_weekly_calibration_is_separate(world):
@@ -1589,8 +1596,10 @@ def test_the_shipped_price_file_has_a_source_and_a_date_and_all_prices():
         data = json.load(f)
     assert 'platform.claude.com' in data['source']
     assert 'retrieved 2026-10-01' in data['source'] and 'retrieved 2026-10-13' in data['source']
+    assert 'retrieved 2026-12-22' in data['source']
     prices = report_module.load_prices(os.path.join(ROOT, 'tools', 'prices.json'))
-    assert [p['name'] for p in prices] == ['Opus 5.5', 'Opus 4.x', 'Sonnet 5.x', 'Haiku 4.5', 'Haiku 5.5', 'Fable']
+    assert [p['name'] for p in prices] == ['Opus 5.6', 'Opus 5.5', 'Opus 5', 'Opus 4.x', 'Sonnet 5.6', 'Sonnet 5.5', 'Sonnet 5.x',
+                                          'Sonnet 4.6', 'Haiku 4.5', 'Haiku 5.5', 'Fable 5.2', 'Fable 5.1', 'Fable 5']
     assert sum('long_context' in p for p in prices) == 1
 
 
@@ -1602,10 +1611,20 @@ def test_the_shipped_price_file_has_the_agreed_prices():
 
     assert rates('Opus 5.5') == (4, 5, 8, 0.20, 20) and rates('Opus 4.x') == (5, 6.25, 10, 0.50, 25)
     assert rates('Sonnet 5.x') == (2, 2.5, 4, 0.20, 10) and rates('Haiku 4.5') == (1, 1.25, 2, 0.10, 5)
-    assert rates('Haiku 5.5') == (0.10, 0.125, 0.20, 0.01, 0.50) and rates('Fable') == (10, 12.5, 20, 0.25, 50)
+    assert rates('Haiku 5.5') == (0.10, 0.125, 0.20, 0.01, 0.50)
+    assert rates('Opus 5.6') == rates('Opus 5.5') and rates('Opus 5') == rates('Opus 4.x')
+    assert rates('Sonnet 5.6') == rates('Sonnet 5.5') == (2, 2.5, 4, 0.10, 10)
+    assert rates('Sonnet 4.6') == (3, 3.75, 6, 0.30, 15) and rates('Fable 5.2') == (8, 10, 16, 0.20, 40)
+    assert rates('Fable 5.1') == (10, 12.5, 20, 0.25, 50) and rates('Fable 5') == (10, 12.5, 20, 1, 50)
     tier = prices['Haiku 5.5']['long_context']
     assert tier['above_tokens'] == 100_000 and tuple(tier[k] for k in _transcripts.KINDS) == (0.50, 0.625, 1.0, 0.05,
                                                                                                2.50)
+
+
+def test_no_entry_of_the_shipped_price_file_hides_a_later_one():
+    prices = report_module.load_prices(report_module.PRICES_FILE)
+    for entry in prices:
+        assert report_module.find_price(prices, 'claude-' + entry['match']) is entry, entry['name']
 
 
 # --- Output ---------------------------------------------------------------------------------------------------------------
@@ -2564,7 +2583,7 @@ def test_a_project_shows_the_blocks_of_the_full_report_for_its_sessions_and_thei
     assert sum_block(detail)[1] == '  28.96 USD  4 requests  ~20.0 5h points  ~18.00 week points'
     assert [line.strip() for line in sum_block(detail)[2:]] == [
         'tokens input 200k, cache write 5m 0, cache write 1h 0, cache read 800k, output 1.8M',
-        'models Opus 5.5 20.96, Sonnet 5.x 8.00', 'output thinking n/a, web searches n/a, web fetches n/a',
+        'models Opus 5.5 20.96, Sonnet 5.5 8.00', 'output thinking n/a, web searches n/a, web fetches n/a',
         'subagents arbeiter-bauen 5.00 USD (1)', 'cache hits 80.0 %, cold starts 0']
     head = detail.splitlines()[:2]
     assert head[0] == 'Usage report week to Mon 19 Oct 09:00 (local time, UTC+02:00) - project 0034'
