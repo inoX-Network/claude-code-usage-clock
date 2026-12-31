@@ -115,7 +115,7 @@ def test_a_priced_model_has_its_name_and_an_unpriced_one_its_id(world):
     world.transcript('-p-a', 'bbbbbbbb-1', [req('2026-10-13T08:01:00Z', 'b1', model='claude-mystery-9', inp=5,
                                                 request='r2')])
     world.transcript('-p-a', 'cccccccc-1', [req('2026-10-13T08:02:00Z', 'c1', model={'x': 1}, inp=5, request='r3')])
-    assert [s['model'] for s in startup(world, '--day', DAY)['starts']] == ['Sonnet 5.x', 'claude-mystery-9', '?']
+    assert [s['model'] for s in startup(world, '--day', DAY)['starts']] == ['Sonnet 5.5', 'claude-mystery-9', '?']
 
 
 @pytest.mark.parametrize('meta, expected', [
